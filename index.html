@@ -12,7 +12,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#121a14;--card:#1b261e;--text:#e8efe9;--muted:#9fb0a2;--accent:#66bb6a;--line:#2b3a2f;--warn:#ffb74d}}
 *{box-sizing:border-box}
 html,body{max-width:100%;overflow-x:hidden}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.4;padding-bottom:30px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.4;padding-bottom:40px}
 header{background:var(--accent);color:#fff;padding:14px 16px}
 header h1{margin:0;font-size:18px}
 .wrap{padding:12px;max-width:640px;margin:auto;min-width:0}
@@ -34,6 +34,15 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
 .ann{border-top:1px solid var(--line);padding:8px 0;word-break:break-word}
 .today{border-left:4px solid var(--accent);padding-left:8px}
 .hide{display:none}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tiles button{margin:0;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;font-size:14px;font-weight:600;text-align:center;line-height:1.2;position:relative}
+.tiles button span{font-size:30px}
+.tiles button.soon{color:var(--muted);font-weight:500}
+.tiles button.soon::after{content:"Soon";position:absolute;top:6px;right:8px;font-size:10px;font-weight:700;color:var(--warn)}
+#back{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+#back button{width:auto;margin:0;padding:6px 12px;font-weight:600}
+#back b{font-size:16px}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:20;max-width:90%}
 </style>
 </head>
 <body>
@@ -52,12 +61,30 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
     <div class="row"><h1>10 Madras Cross Country</h1><span id="net" class="badge">Online</span></div>
     <small id="hello"></small>
   </header>
-  <div class="wrap">
+  <div id="back" class="hide"><button id="backBtn">← Home</button><b id="pgTitle"></b></div>
+
+  <div class="wrap page" id="p-home">
     <div class="grid">
       <div class="card"><h2>Members</h2><div class="big" id="sMembers">0</div></div>
       <div class="card"><h2>Your role</h2><div class="big" id="sRole" style="font-size:22px"></div></div>
     </div>
     <div class="card"><h2>Next workout</h2><div id="nextW" class="muted">Loading…</div></div>
+    <div class="tiles" id="tiles">
+      <button data-soon="Workouts & records" class="soon"><span>🏃</span>Workouts & records</button>
+      <button data-soon="Diet expenses" class="soon"><span>🍽️</span>Diet expenses</button>
+      <button data-soon="Team fund" class="soon"><span>💰</span>Team fund</button>
+      <button data-go="train"><span>🗓️</span>Schedules & timings</button>
+      <button data-go="team"><span>👥</span>Members & profiles</button>
+      <button data-go="ann"><span>📢</span>Announcements</button>
+      <button data-soon="Team chat" class="soon"><span>💬</span>Team chat</button>
+      <button data-soon="Birthdays" class="soon"><span>🎂</span>Birthdays</button>
+      <button data-soon="Competitions & events" class="soon"><span>🏆</span>Competitions & events</button>
+      <button data-soon="Coach evaluation" class="soon"><span>📋</span>Coach evaluation</button>
+      <button data-go="me"><span>👤</span>My profile</button>
+    </div>
+  </div>
+
+  <div class="wrap page hide" id="p-train">
     <div class="card">
       <h2>Training schedule</h2>
       <div id="wkList"></div>
@@ -74,6 +101,23 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
       <div id="wMsg" class="err"></div>
       <button class="primary" id="wBtn">Add workout</button>
     </div>
+  </div>
+
+  <div class="wrap page hide" id="p-team">
+    <div class="card"><h2>Team</h2><div id="team"></div></div>
+    <div class="card hide" id="profCard"><h2>Team profiles (Admin and Coach)</h2><div id="profList"></div></div>
+    <div class="card hide" id="addCard">
+      <h2>Add a member (Admin)</h2>
+      <input id="nId" placeholder="Login ID (example: dinesh.raj)" autocapitalize="none">
+      <input id="nName" placeholder="Full name">
+      <select id="nRole"><option value="member">Member</option><option value="coach">Coach</option><option value="qm">QM</option><option value="admin">Admin</option></select>
+      <input id="nCode" placeholder="Personal code (6 or more characters)">
+      <div id="addMsg" class="err"></div>
+      <button class="primary" id="addBtn">Create login</button>
+    </div>
+  </div>
+
+  <div class="wrap page hide" id="p-ann">
     <div class="card">
       <h2>Announcements</h2>
       <div id="anns"></div>
@@ -82,6 +126,9 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
         <button class="primary" id="annBtn">Post</button>
       </div>
     </div>
+  </div>
+
+  <div class="wrap page hide" id="p-me">
     <div class="card">
       <h2>My profile</h2>
       <label>Full name (as per Aadhaar) *</label><input id="pName" autocomplete="name">
@@ -95,19 +142,9 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
       <div id="pMsg" class="err"></div>
       <button class="primary" id="pSave">Save profile</button>
     </div>
-    <div class="card hide" id="profCard"><h2>Team profiles (Admin and Coach)</h2><div id="profList"></div></div>
-    <div class="card hide" id="addCard">
-      <h2>Add a member (Admin)</h2>
-      <input id="nId" placeholder="Login ID (example: dinesh.raj)" autocapitalize="none">
-      <input id="nName" placeholder="Full name">
-      <select id="nRole"><option value="member">Member</option><option value="coach">Coach</option><option value="qm">QM</option><option value="admin">Admin</option></select>
-      <input id="nCode" placeholder="Personal code (6 or more characters)">
-      <div id="addMsg" class="err"></div>
-      <button class="primary" id="addBtn">Create login</button>
-    </div>
-    <div class="card"><h2>Team</h2><div id="team"></div></div>
     <div class="card"><div class="muted" id="sync"></div><button id="logout">Sign out</button></div>
   </div>
+  <div id="toast" class="hide"></div>
 </div>
 
 <script type="module">
@@ -131,8 +168,26 @@ const $=id=>document.getElementById(id);
 const ROLE={admin:"Admin",coach:"Coach",qm:"QM",member:"Member"};
 const F=[["fullName","pName"],["dob","pDob"],["mobile","pMobile"],["email","pEmail"],["blood","pBlood"],["eName","pEName"],["ePhone","pEPhone"]];
 const PHONE=/^\+?[0-9 ]{10,14}$/;
+const TITLES={train:"Schedules & timings",team:"Members & profiles",ann:"Announcements",me:"My profile"};
 const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
-let me=null, unsubs=[];
+let me=null, unsubs=[], toastT=null;
+
+function show(tab){
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("hide",p.id!=="p-"+tab));
+  $("back").classList.toggle("hide",tab==="home");
+  $("pgTitle").textContent=TITLES[tab]||"";
+  window.scrollTo(0,0);
+}
+function toast(msg){
+  $("toast").textContent=msg;$("toast").classList.remove("hide");
+  clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.add("hide"),2200);
+}
+$("tiles").onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const g=b.getAttribute("data-go");
+  if(g)show(g);else toast(b.getAttribute("data-soon")+" is coming soon.");
+};
+$("backBtn").onclick=()=>show("home");
 
 function todayStr(){const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
 function niceDate(s){return new Date(s+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}
@@ -177,6 +232,7 @@ onAuthStateChanged(auth,async user=>{
     me=Object.assign({uid:user.uid},s.data());
   }catch(e){$("lerr").textContent=nice(e);await signOut(auth);return}
   $("login").classList.add("hide");$("app").classList.remove("hide");
+  show("home");
   $("hello").textContent="Hello, "+me.name;
   $("sRole").textContent=ROLE[me.role]||me.role;
   const staff=(me.role==="admin"||me.role==="coach");
