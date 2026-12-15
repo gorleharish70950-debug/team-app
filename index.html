@@ -34,6 +34,8 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
 .ann{border-top:1px solid var(--line);padding:8px 0;word-break:break-word}
 .today{border-left:4px solid var(--accent);padding-left:8px}
 .hide{display:none}
+.inc{color:var(--accent);font-weight:700}
+.exp{color:var(--warn);font-weight:700}
 .tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .tiles button{margin:0;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;font-size:14px;font-weight:600;text-align:center;line-height:1.2;position:relative}
 .tiles button span{font-size:30px}
@@ -72,7 +74,7 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
     <div class="tiles" id="tiles">
       <button data-soon="Workouts & records" class="soon"><span>🏃</span>Workouts & records</button>
       <button data-soon="Diet expenses" class="soon"><span>🍽️</span>Diet expenses</button>
-      <button data-soon="Team fund" class="soon"><span>💰</span>Team fund</button>
+      <button data-go="fund"><span>💰</span>Team fund</button>
       <button data-go="train"><span>🗓️</span>Schedules & timings</button>
       <button data-go="team"><span>👥</span>Members & profiles</button>
       <button data-go="ann"><span>📢</span>Announcements</button>
@@ -82,6 +84,31 @@ button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var
       <button data-soon="Coach evaluation" class="soon"><span>📋</span>Coach evaluation</button>
       <button data-go="me"><span>👤</span>My profile</button>
     </div>
+  </div>
+
+  <div class="wrap page hide" id="p-fund">
+    <div class="card">
+      <h2>Team fund balance</h2>
+      <div class="big" id="fBal">₹0</div>
+      <div class="grid" style="margin-top:8px">
+        <div><div class="muted">Income (all time)</div><div class="inc" id="fInc">₹0</div></div>
+        <div><div class="muted">Expenses (all time)</div><div class="exp" id="fExp">₹0</div></div>
+      </div>
+      <div class="muted" style="margin-top:8px" id="fMonth"></div>
+    </div>
+    <div class="card hide" id="fAdd">
+      <h2>Add entry (Admin and QM)</h2>
+      <label>Type</label>
+      <select id="fType"><option value="income">Income</option><option value="expense">Expense</option></select>
+      <label>Amount in ₹ *</label><input id="fAmt" type="number" inputmode="decimal" min="0" step="0.01">
+      <label>Category</label>
+      <select id="fCat"><option>Contribution</option><option>Donation</option><option>Diet</option><option>Equipment</option><option>Travel</option><option>Event fee</option><option>Other</option></select>
+      <label>Date *</label><input id="fDate" type="date">
+      <label>Note (optional)</label><input id="fNote" placeholder="Example: November monthly contribution">
+      <div id="fMsg" class="err"></div>
+      <button class="primary" id="fBtn">Add entry</button>
+    </div>
+    <div class="card"><h2>Recent entries</h2><div id="fList"></div></div>
   </div>
 
   <div class="wrap page hide" id="p-train">
@@ -168,8 +195,9 @@ const $=id=>document.getElementById(id);
 const ROLE={admin:"Admin",coach:"Coach",qm:"QM",member:"Member"};
 const F=[["fullName","pName"],["dob","pDob"],["mobile","pMobile"],["email","pEmail"],["blood","pBlood"],["eName","pEName"],["ePhone","pEPhone"]];
 const PHONE=/^\+?[0-9 ]{10,14}$/;
-const TITLES={train:"Schedules & timings",team:"Members & profiles",ann:"Announcements",me:"My profile"};
+const TITLES={train:"Schedules & timings",team:"Members & profiles",ann:"Announcements",me:"My profile",fund:"Team fund"};
 const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
+const rs=n=>"₹"+(Math.round(n*100)/100).toLocaleString("en-IN");
 let me=null, unsubs=[], toastT=null;
 
 function show(tab){
@@ -236,8 +264,10 @@ onAuthStateChanged(auth,async user=>{
   $("hello").textContent="Hello, "+me.name;
   $("sRole").textContent=ROLE[me.role]||me.role;
   const staff=(me.role==="admin"||me.role==="coach");
+  const money=(me.role==="admin"||me.role==="qm");
   $("annForm").classList.toggle("hide",!staff);
   $("wkAdd").classList.toggle("hide",!staff);
+  $("fAdd").classList.toggle("hide",!money);
   $("addCard").classList.toggle("hide",me.role!=="admin");
   $("profCard").classList.toggle("hide",!staff);
   unsubs.push(onSnapshot(collection(db,"users"),snap=>{
@@ -251,6 +281,26 @@ onAuthStateChanged(auth,async user=>{
     $("nextW").innerHTML=list.length?wkHtml(list[0],false,list[0].date===todayStr()).replace("class='ann","class='"):"<span class='muted'>No upcoming workouts.</span>";
     $("wkList").innerHTML=list.map(w=>wkHtml(w,staff,w.date===todayStr())).join("")||"<div class='muted'>No workouts scheduled yet.</div>";
   },e=>{$("nextW").textContent=nice(e)}));
+  unsubs.push(onSnapshot(query(collection(db,"fund"),orderBy("date","desc")),snap=>{
+    let inc=0,exp=0,mi=0,me2=0;const mon=todayStr().slice(0,7);
+    const list=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    list.forEach(f=>{
+      const a=Number(f.amount)||0;
+      if(f.type==="income"){inc+=a;if((f.date||"").startsWith(mon))mi+=a}
+      else{exp+=a;if((f.date||"").startsWith(mon))me2+=a}
+    });
+    $("fBal").textContent=rs(inc-exp);
+    $("fInc").textContent=rs(inc);
+    $("fExp").textContent=rs(exp);
+    $("fMonth").textContent="This month: income "+rs(mi)+", expenses "+rs(me2);
+    $("fList").innerHTML=list.slice(0,50).map(f=>{
+      const isI=f.type==="income";
+      return "<div class='ann'><div class='row'><b>"+esc(niceDate(f.date))+"</b><span class='"+(isI?"inc":"exp")+"'>"+(isI?"+":"−")+rs(Number(f.amount)||0)+"</span></div>"
+       +"<div><span class='tag'>"+esc(f.category)+"</span> "+esc(f.note)+"</div>"
+       +"<div class='muted'>Added by "+esc(f.by)+"</div>"
+       +(money?"<button class='small' data-fdel='"+esc(f.id)+"'>Delete</button>":"")+"</div>";
+    }).join("")||"<div class='muted'>No entries yet.</div>";
+  },e=>{$("fMonth").textContent=nice(e)}));
   unsubs.push(onSnapshot(query(collection(db,"announcements"),orderBy("ts","desc"),limit(20)),{includeMetadataChanges:true},snap=>{
     $("anns").innerHTML=snap.docs.map(d=>{const a=d.data();return "<div class='ann'>"+esc(a.text)+"<div class='muted'>"+esc(a.by)+"</div></div>"}).join("")||"<div class='muted'>No announcements yet.</div>";
     $("sync").textContent=snap.metadata.hasPendingWrites?"Saved on this phone. Waiting to sync to the cloud…":snap.metadata.fromCache?"Showing saved copy from this phone.":"Synced with the cloud.";
@@ -268,54 +318,23 @@ onAuthStateChanged(auth,async user=>{
   }
 });
 
+$("fBtn").onclick=()=>{
+  const amt=Math.round(parseFloat($("fAmt").value)*100)/100;
+  const f={type:$("fType").value,amount:amt,category:$("fCat").value,date:$("fDate").value,note:$("fNote").value.trim(),by:me.name,ts:serverTimestamp()};
+  const m=$("fMsg");
+  if(!(amt>0)||!f.date){m.textContent="Enter an amount above 0 and a date.";return}
+  m.textContent="Entry added.";
+  addDoc(collection(db,"fund"),f).catch(e=>{m.textContent=nice(e)});
+  $("fAmt").value="";$("fNote").value="";
+};
+$("fList").onclick=e=>{
+  const id=e.target.getAttribute&&e.target.getAttribute("data-fdel");
+  if(!id)return;
+  if(confirm("Delete this entry?"))deleteDoc(doc(db,"fund",id)).catch(err=>{$("fMsg").textContent=nice(err)});
+};
+
 $("wBtn").onclick=()=>{
   const w={date:$("wDate").value,time:$("wTime").value,type:$("wType").value,title:$("wTitle").value.trim(),distance:$("wDist").value,notes:$("wNotes").value.trim(),by:me.name,ts:serverTimestamp()};
   const m=$("wMsg");
   if(!w.date||!w.title){m.textContent="Please enter a date and a title.";return}
-  m.textContent="Workout added.";
-  addDoc(collection(db,"workouts"),w).catch(e=>{m.textContent=nice(e)});
-  $("wTitle").value="";$("wDist").value="";$("wNotes").value="";
-};
-$("wkList").onclick=e=>{
-  const id=e.target.getAttribute&&e.target.getAttribute("data-del");
-  if(!id)return;
-  if(confirm("Delete this workout?"))deleteDoc(doc(db,"workouts",id)).catch(err=>{$("wMsg").textContent=nice(err)});
-};
-
-$("pSave").onclick=()=>{
-  const p={uid:me.uid};
-  F.forEach(x=>{p[x[0]]=$(x[1]).value.trim()});
-  const m=$("pMsg");
-  if(!p.fullName||!p.dob||!p.mobile||!p.email){m.textContent="Please fill name, date of birth, mobile and email.";return}
-  if(!PHONE.test(p.mobile)){m.textContent="Mobile number must be 10 digits.";return}
-  if(!/^\S+@\S+\.\S+$/.test(p.email)){m.textContent="Enter a valid email address.";return}
-  if(p.ePhone&&!PHONE.test(p.ePhone)){m.textContent="Emergency phone must be 10 digits.";return}
-  m.textContent="Saved. It will sync when you are online.";
-  setDoc(doc(db,"profiles",me.uid),p,{merge:true}).catch(e=>{m.textContent=nice(e)});
-};
-
-$("annBtn").onclick=async()=>{
-  const t=$("annText").value.trim();if(!t)return;
-  $("annText").value="";
-  try{await addDoc(collection(db,"announcements"),{text:t,by:me.name,ts:serverTimestamp()})}catch(e){$("sync").textContent=nice(e)}
-};
-
-$("addBtn").onclick=async()=>{
-  const id=$("nId").value.trim().toLowerCase(),name=$("nName").value.trim(),role=$("nRole").value,code=$("nCode").value;
-  $("addMsg").textContent="";
-  if(!/^[a-z0-9._]{3,30}$/.test(id)){$("addMsg").textContent="Login ID: 3 to 30 letters, numbers, dot or underscore.";return}
-  if(!name){$("addMsg").textContent="Enter the full name.";return}
-  if(code.length<6){$("addMsg").textContent="Code must be 6 or more characters.";return}
-  try{
-    const app2=initializeApp(cfg,"second"+Date.now());
-    const a2=getAuth(app2);
-    const cr=await createUserWithEmailAndPassword(a2,id+DOMAIN,code);
-    await setDoc(doc(db,"users",cr.user.uid),{name,role,loginId:id,uid:cr.user.uid});
-    await signOut(a2);
-    $("addMsg").textContent="Created login for "+name+".";
-    ["nId","nName","nCode"].forEach(i=>$(i).value="");
-  }catch(e){$("addMsg").textContent=nice(e)}
-};
-</script>
-</body>
-</html>
+  m.te
