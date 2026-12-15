@@ -22,6 +22,8 @@ header h1{margin:0;font-size:18px}
 .big{font-size:28px;font-weight:700}
 .muted{color:var(--muted);font-size:14px}
 .err{color:var(--warn);font-size:14px;min-height:18px}
+label{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
+label+input,label+select{margin-top:4px}
 button,select,input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;max-width:100%;margin-top:8px}
 button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
 .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff;color:#2e7d32}
@@ -60,6 +62,20 @@ button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
         <button class="primary" id="annBtn">Post</button>
       </div>
     </div>
+    <div class="card">
+      <h2>My profile</h2>
+      <label>Full name (as per Aadhaar) *</label><input id="pName" autocomplete="name">
+      <label>Date of birth *</label><input id="pDob" type="date">
+      <label>Mobile number *</label><input id="pMobile" type="tel" inputmode="tel" placeholder="10-digit number">
+      <label>Email *</label><input id="pEmail" type="email" inputmode="email" autocapitalize="none">
+      <label>Blood group (optional)</label>
+      <select id="pBlood"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+      <label>Emergency contact name (optional)</label><input id="pEName">
+      <label>Emergency contact phone (optional)</label><input id="pEPhone" type="tel" inputmode="tel">
+      <div id="pMsg" class="err"></div>
+      <button class="primary" id="pSave">Save profile</button>
+    </div>
+    <div class="card hide" id="profCard"><h2>Team profiles (Admin and Coach)</h2><div id="profList"></div></div>
     <div class="card hide" id="addCard">
       <h2>Add a member (Admin)</h2>
       <input id="nId" placeholder="Login ID (example: dinesh.raj)" autocapitalize="none">
@@ -93,6 +109,8 @@ const auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const $=id=>document.getElementById(id);
 const ROLE={admin:"Admin",coach:"Coach",qm:"QM",member:"Member"};
+const F=[["fullName","pName"],["dob","pDob"],["mobile","pMobile"],["email","pEmail"],["blood","pBlood"],["eName","pEName"],["ePhone","pEPhone"]];
+const PHONE=/^\+?[0-9 ]{10,14}$/;
 const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
 let me=null, unsubs=[];
 
@@ -132,8 +150,10 @@ onAuthStateChanged(auth,async user=>{
   $("login").classList.add("hide");$("app").classList.remove("hide");
   $("hello").textContent="Hello, "+me.name;
   $("sRole").textContent=ROLE[me.role]||me.role;
-  $("annForm").classList.toggle("hide",!(me.role==="admin"||me.role==="coach"));
+  const staff=(me.role==="admin"||me.role==="coach");
+  $("annForm").classList.toggle("hide",!staff);
   $("addCard").classList.toggle("hide",me.role!=="admin");
+  $("profCard").classList.toggle("hide",!staff);
   unsubs.push(onSnapshot(collection(db,"users"),snap=>{
     $("sMembers").textContent=snap.size;
     const arr=[];snap.forEach(d=>arr.push(d.data()));
@@ -143,7 +163,30 @@ onAuthStateChanged(auth,async user=>{
     $("anns").innerHTML=snap.docs.map(d=>{const a=d.data();return "<div class='ann'>"+esc(a.text)+"<div class='muted'>"+esc(a.by)+"</div></div>"}).join("")||"<div class='muted'>No announcements yet.</div>";
     $("sync").textContent=snap.metadata.hasPendingWrites?"Saved on this phone. Waiting to sync to the cloud…":snap.metadata.fromCache?"Showing saved copy from this phone.":"Synced with the cloud.";
   }));
+  unsubs.push(onSnapshot(doc(db,"profiles",me.uid),s=>{
+    if(F.some(x=>document.activeElement&&document.activeElement.id===x[1]))return;
+    const p=s.exists()?s.data():{};
+    F.forEach(x=>{$(x[1]).value=p[x[0]]||""});
+  }));
+  if(staff){
+    unsubs.push(onSnapshot(collection(db,"profiles"),snap=>{
+      $("profList").innerHTML=snap.docs.map(d=>{const p=d.data();
+        return "<details class='ann'><summary>"+esc(p.fullName)+"</summary><div class='muted'>Born: "+esc(p.dob)+"<br>Mobile: "+esc(p.mobile)+"<br>Email: "+esc(p.email)+"<br>Blood group: "+esc(p.blood)+"<br>Emergency: "+esc(p.eName)+" "+esc(p.ePhone)+"</div></details>"}).join("")||"<div class='muted'>No profiles yet.</div>";
+    }));
+  }
 });
+
+$("pSave").onclick=()=>{
+  const p={uid:me.uid};
+  F.forEach(x=>{p[x[0]]=$(x[1]).value.trim()});
+  const m=$("pMsg");
+  if(!p.fullName||!p.dob||!p.mobile||!p.email){m.textContent="Please fill name, date of birth, mobile and email.";return}
+  if(!PHONE.test(p.mobile)){m.textContent="Mobile number must be 10 digits.";return}
+  if(!/^\S+@\S+\.\S+$/.test(p.email)){m.textContent="Enter a valid email address.";return}
+  if(p.ePhone&&!PHONE.test(p.ePhone)){m.textContent="Emergency phone must be 10 digits.";return}
+  m.textContent="Saved. It will sync when you are online.";
+  setDoc(doc(db,"profiles",me.uid),p,{merge:true}).catch(e=>{m.textContent=nice(e)});
+};
 
 $("annBtn").onclick=async()=>{
   const t=$("annText").value.trim();if(!t)return;
