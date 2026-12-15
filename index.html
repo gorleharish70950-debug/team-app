@@ -5,26 +5,29 @@
 <title>10 Madras Cross Country Team</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2e7d32">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#f4f6f3;--card:#fff;--text:#1d2a1f;--muted:#5d6b60;--accent:#2e7d32;--line:#dfe5dd;--warn:#b26a00;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#121a14;--card:#1b261e;--text:#e8efe9;--muted:#9fb0a2;--accent:#66bb6a;--line:#2b3a2f;--warn:#ffb74d}}
 *{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.4;padding-bottom:30px}
 header{background:var(--accent);color:#fff;padding:14px 16px}
 header h1{margin:0;font-size:18px}
-.wrap{padding:12px;max-width:640px;margin:auto}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.wrap{padding:12px;max-width:640px;margin:auto;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;min-width:0;max-width:100%}
 .card h2{margin:0 0 6px;font-size:14px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .big{font-size:28px;font-weight:700}
 .muted{color:var(--muted);font-size:14px}
 .err{color:var(--warn);font-size:14px;min-height:18px}
-button,select,input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;margin-top:8px}
+button,select,input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;max-width:100%;margin-top:8px}
 button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
 .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff;color:#2e7d32}
 .badge.off{background:#b26a00;color:#fff}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.ann{border-top:1px solid var(--line);padding:8px 0}
+.ann{border-top:1px solid var(--line);padding:8px 0;word-break:break-word}
 .hide{display:none}
 </style>
 </head>
@@ -92,6 +95,8 @@ const $=id=>document.getElementById(id);
 const ROLE={admin:"Admin",coach:"Coach",qm:"QM",member:"Member"};
 const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
 let me=null, unsubs=[];
+
+if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 
 function net(){const on=navigator.onLine;$("net").textContent=on?"Online":"Offline";$("net").className="badge"+(on?"":" off")}
 addEventListener("online",net);addEventListener("offline",net);net();
