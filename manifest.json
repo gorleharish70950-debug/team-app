@@ -1,0 +1,10 @@
+{
+  "name": "10 Madras Cross Country Team",
+  "short_name": "10 Madras XC",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2e7d32",
+  "theme_color": "#2e7d32",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}
