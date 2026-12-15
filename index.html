@@ -26,10 +26,13 @@ label{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
 label+input,label+select{margin-top:4px}
 button,select,input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;max-width:100%;margin-top:8px}
 button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
+button.small{width:auto;padding:4px 10px;margin:6px 0 0;font-size:13px;color:var(--warn)}
 .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff;color:#2e7d32}
 .badge.off{background:#b26a00;color:#fff}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--accent);color:#fff}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ann{border-top:1px solid var(--line);padding:8px 0;word-break:break-word}
+.today{border-left:4px solid var(--accent);padding-left:8px}
 .hide{display:none}
 </style>
 </head>
@@ -53,6 +56,23 @@ button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
     <div class="grid">
       <div class="card"><h2>Members</h2><div class="big" id="sMembers">0</div></div>
       <div class="card"><h2>Your role</h2><div class="big" id="sRole" style="font-size:22px"></div></div>
+    </div>
+    <div class="card"><h2>Next workout</h2><div id="nextW" class="muted">Loading…</div></div>
+    <div class="card">
+      <h2>Training schedule</h2>
+      <div id="wkList"></div>
+    </div>
+    <div class="card hide" id="wkAdd">
+      <h2>Add workout (Admin and Coach)</h2>
+      <label>Date *</label><input id="wDate" type="date">
+      <label>Time</label><input id="wTime" type="time">
+      <label>Type</label>
+      <select id="wType"><option>Easy run</option><option>Tempo run</option><option>Intervals</option><option>Long run</option><option>Hill repeats</option><option>Strength</option><option>Rest day</option><option>Race</option></select>
+      <label>Title *</label><input id="wTitle" placeholder="Example: 6 km tempo">
+      <label>Distance in km (optional)</label><input id="wDist" type="number" inputmode="decimal" min="0" step="0.1">
+      <label>Notes (optional)</label><input id="wNotes" placeholder="Place, warm-up, pace target">
+      <div id="wMsg" class="err"></div>
+      <button class="primary" id="wBtn">Add workout</button>
     </div>
     <div class="card">
       <h2>Announcements</h2>
@@ -93,7 +113,7 @@ button.primary{background:var(--accent);color:#fff;border:0;font-weight:600}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,where,orderBy,limit,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const cfg={
   apiKey:"AIzaSyBn3OrWcXO9FCFfWAR1YQWcaQ0YDC4PFos",
@@ -113,6 +133,15 @@ const F=[["fullName","pName"],["dob","pDob"],["mobile","pMobile"],["email","pEma
 const PHONE=/^\+?[0-9 ]{10,14}$/;
 const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
 let me=null, unsubs=[];
+
+function todayStr(){const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
+function niceDate(s){return new Date(s+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}
+function wkHtml(w,staff,hl){
+  return "<div class='ann"+(hl?" today":"")+"'><div class='row'><b>"+esc(niceDate(w.date))+(w.time?" · "+esc(w.time):"")+"</b><span class='tag'>"+esc(w.type)+"</span></div>"
+   +"<div>"+esc(w.title)+(w.distance?" · "+esc(w.distance)+" km":"")+"</div>"
+   +(w.notes?"<div class='muted'>"+esc(w.notes)+"</div>":"")
+   +(staff?"<button class='small' data-del='"+esc(w.id)+"'>Delete</button>":"")+"</div>";
+}
 
 if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 
@@ -152,6 +181,7 @@ onAuthStateChanged(auth,async user=>{
   $("sRole").textContent=ROLE[me.role]||me.role;
   const staff=(me.role==="admin"||me.role==="coach");
   $("annForm").classList.toggle("hide",!staff);
+  $("wkAdd").classList.toggle("hide",!staff);
   $("addCard").classList.toggle("hide",me.role!=="admin");
   $("profCard").classList.toggle("hide",!staff);
   unsubs.push(onSnapshot(collection(db,"users"),snap=>{
@@ -159,6 +189,12 @@ onAuthStateChanged(auth,async user=>{
     const arr=[];snap.forEach(d=>arr.push(d.data()));
     $("team").innerHTML=arr.map(m=>"<div class='row ann'><span>"+esc(m.name)+"</span><span class='muted'>"+esc(ROLE[m.role]||m.role)+"</span></div>").join("");
   }));
+  unsubs.push(onSnapshot(query(collection(db,"workouts"),where("date",">=",todayStr()),orderBy("date"),limit(30)),snap=>{
+    const list=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+    $("nextW").className="";
+    $("nextW").innerHTML=list.length?wkHtml(list[0],false,list[0].date===todayStr()).replace("class='ann","class='"):"<span class='muted'>No upcoming workouts.</span>";
+    $("wkList").innerHTML=list.map(w=>wkHtml(w,staff,w.date===todayStr())).join("")||"<div class='muted'>No workouts scheduled yet.</div>";
+  },e=>{$("nextW").textContent=nice(e)}));
   unsubs.push(onSnapshot(query(collection(db,"announcements"),orderBy("ts","desc"),limit(20)),{includeMetadataChanges:true},snap=>{
     $("anns").innerHTML=snap.docs.map(d=>{const a=d.data();return "<div class='ann'>"+esc(a.text)+"<div class='muted'>"+esc(a.by)+"</div></div>"}).join("")||"<div class='muted'>No announcements yet.</div>";
     $("sync").textContent=snap.metadata.hasPendingWrites?"Saved on this phone. Waiting to sync to the cloud…":snap.metadata.fromCache?"Showing saved copy from this phone.":"Synced with the cloud.";
@@ -175,6 +211,20 @@ onAuthStateChanged(auth,async user=>{
     }));
   }
 });
+
+$("wBtn").onclick=()=>{
+  const w={date:$("wDate").value,time:$("wTime").value,type:$("wType").value,title:$("wTitle").value.trim(),distance:$("wDist").value,notes:$("wNotes").value.trim(),by:me.name,ts:serverTimestamp()};
+  const m=$("wMsg");
+  if(!w.date||!w.title){m.textContent="Please enter a date and a title.";return}
+  m.textContent="Workout added.";
+  addDoc(collection(db,"workouts"),w).catch(e=>{m.textContent=nice(e)});
+  $("wTitle").value="";$("wDist").value="";$("wNotes").value="";
+};
+$("wkList").onclick=e=>{
+  const id=e.target.getAttribute&&e.target.getAttribute("data-del");
+  if(!id)return;
+  if(confirm("Delete this workout?"))deleteDoc(doc(db,"workouts",id)).catch(err=>{$("wMsg").textContent=nice(err)});
+};
 
 $("pSave").onclick=()=>{
   const p={uid:me.uid};
