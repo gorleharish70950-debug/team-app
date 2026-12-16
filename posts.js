@@ -219,3 +219,7 @@ onAuthStateChanged(auth,async user=>{
   rd(query(collection(db,"postComments"),limit(2000)),a=>{cmts=a});
   rd(query(collection(db,"postViews"),limit(5000)),a=>{views=a});
 });
+/* Fix: keep the photo viewer hidden until a photo is tapped */
+lb.style.display="none";
+lb.classList.add("hide");
+new MutationObserver(()=>{lb.style.display=lb.classList.contains("hide")?"none":"flex"}).observe(lb,{attributes:true,attributeFilter:["class"]});
