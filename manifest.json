@@ -1,10 +1,10 @@
 {
-  "name": "10 Madras Cross Country Team",
-  "short_name": "10 Madras XC",
+  "name": "10Nacious Runrz",
+  "short_name": "10Nacious",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2e7d32",
-  "theme_color": "#2e7d32",
+  "background_color": "#0f2a5c",
+  "theme_color": "#0f2a5c",
   "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
 }
