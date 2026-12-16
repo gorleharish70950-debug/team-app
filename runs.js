@@ -194,3 +194,12 @@ onAuthStateChanged(auth,async user=>{
     drawMine();drawRank();
   },e=>{$("rList").innerHTML="<div class='err'>Could not load: "+esc((e&&e.code)||e.message)+"</div>"}));
 });
+/* Turn on the Workouts tile */
+const wt=document.querySelector("#tiles button[data-soon='Workouts & records']");
+if(wt){wt.removeAttribute("data-soon");wt.setAttribute("data-go","runs");wt.classList.remove("soon")}
+
+/* Keep the back bar hidden while the Home menu is showing */
+const fixBack=()=>{if(!$("p-home").classList.contains("hide")&&!$("back").classList.contains("hide"))$("back").classList.add("hide")};
+new MutationObserver(fixBack).observe($("p-home"),{attributes:true,attributeFilter:["class"]});
+new MutationObserver(fixBack).observe($("back"),{attributes:true,attributeFilter:["class"]});
+fixBack();
