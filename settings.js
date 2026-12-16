@@ -1,0 +1,91 @@
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,deleteDoc,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML};
+const ROLE={admin:"Admin",coach:"Coach",qm:"QM",member:"Member"};
+const app=getApp(), auth=getAuth(app), db=getFirestore(app);
+let unsub=null, names={};
+
+function showPage(id,title){
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("hide",p.id!==id));
+  $("back").classList.toggle("hide",id==="p-home");
+  $("pgTitle").textContent=title;
+  window.scrollTo(0,0);
+}
+
+/* Settings gear in the top bar */
+const gear=document.createElement("button");
+gear.textContent="⚙️";
+gear.setAttribute("aria-label","Settings");
+gear.style.cssText="width:auto;margin:0;padding:2px 6px;background:transparent;border:0;font-size:22px;color:#fff";
+const net=$("net");
+const wrap=document.createElement("span");
+wrap.style.cssText="display:flex;align-items:center;gap:8px";
+net.parentNode.insertBefore(wrap,net);
+wrap.appendChild(net);
+wrap.appendChild(gear);
+
+/* Settings page */
+const page=document.createElement("div");
+page.id="p-settings";page.className="wrap page hide";
+page.innerHTML="<div class='card'><h2>Account</h2><div id='sWho'></div><button id='sProf'>My profile</button></div>"
++"<div class='card'><h2>About</h2><div class='muted'>10 Madras Cross Country Team app<br>Works offline and syncs automatically.</div></div>";
+$("p-me").after(page);
+page.appendChild($("logout").closest(".card"));
+
+/* Back swipe goes to the Home menu */
+function push(){history.pushState({t:1},"")}
+$("tiles").addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b&&b.getAttribute("data-go"))push();
+});
+gear.onclick=()=>{
+  if(!$("p-settings").classList.contains("hide"))return;
+  showPage("p-settings","Settings");push();
+};
+$("sProf").onclick=()=>showPage("p-me","My profile");
+$("backBtn").addEventListener("click",()=>{if(history.state&&history.state.t)history.back()});
+addEventListener("popstate",()=>showPage("p-home",""));
+
+/* Manage members (Admin only) on the Team page */
+const mem=document.createElement("div");
+mem.className="card hide";mem.id="memCard";
+mem.innerHTML="<h2>Manage members (Admin)</h2><div id='mList'></div><div id='mMsg' class='err'></div>"
++"<div class='muted'>Removing a member ends their access. To free their Login ID completely, also delete them in Firebase under Authentication, Users.</div>";
+$("p-team").appendChild(mem);
+
+$("mList").onclick=async e=>{
+  const id=e.target.getAttribute&&e.target.getAttribute("data-rm");
+  if(!id)return;
+  const m=$("mMsg");m.textContent="";
+  if(!confirm("Remove "+names[id]+" from the team? They will lose access."))return;
+  if(!navigator.onLine){m.textContent="Connect to the internet to remove a member.";return}
+  try{
+    await deleteDoc(doc(db,"users",id));
+    try{await deleteDoc(doc(db,"profiles",id))}catch(x){}
+    m.textContent="Removed "+names[id]+".";
+  }catch(err){m.textContent="Could not remove: "+((err&&err.code)||err.message)}
+};
+
+onAuthStateChanged(auth,async user=>{
+  if(unsub){unsub();unsub=null}
+  mem.classList.add("hide");$("mList").innerHTML="";$("sWho").textContent="";names={};
+  if(!user)return;
+  let me=null;
+  try{const s=await getDoc(doc(db,"users",user.uid));if(s.exists())me=s.data()}catch(e){return}
+  if(!me)return;
+  $("sWho").innerHTML="<b>"+esc(me.name)+"</b><div class='muted'>"+esc(ROLE[me.role]||me.role)+" · "+esc(me.loginId||"")+"</div>";
+  if(me.role!=="admin")return;
+  mem.classList.remove("hide");
+  unsub=onSnapshot(collection(db,"users"),snap=>{
+    names={};
+    const rows=snap.docs.filter(d=>d.id!==user.uid);
+    rows.forEach(d=>{names[d.id]=d.data().name});
+    $("mList").innerHTML=rows.map(d=>{
+      const m=d.data();
+      return "<div class='row ann'><span>"+esc(m.name)+" <span class='muted'>"+esc(ROLE[m.role]||m.role)+"</span></span><button class='small' data-rm='"+d.id+"'>Remove</button></div>";
+    }).join("")||"<div class='muted'>No other members.</div>";
+  },e=>{$("mMsg").textContent="Could not load members: "+((e&&e.code)||e.message)});
+});
