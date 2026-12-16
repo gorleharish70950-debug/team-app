@@ -1,6 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,where,orderBy,limit,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initFund} from "./fund.js?v=8";
 
 const cfg={
   apiKey:"AIzaSyBn3OrWcXO9FCFfWAR1YQWcaQ0YDC4PFos",
@@ -41,7 +42,7 @@ $("tiles").onclick=e=>{
 $("backBtn").onclick=()=>show("home");
 
 function todayStr(){const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
-function niceDate(s){return new Date(s+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}
+function niceDate(s){return new Date(s+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}
 function wkHtml(w,staff,hl){
   return "<div class='ann"+(hl?" today":"")+"'><div class='row'><b>"+esc(niceDate(w.date))+(w.time?" · "+esc(w.time):"")+"</b><span class='tag'>"+esc(w.type)+"</span></div>"
    +"<div>"+esc(w.title)+(w.distance?" · "+esc(w.distance)+" km":"")+"</div>"
@@ -87,12 +88,11 @@ onAuthStateChanged(auth,async user=>{
   $("hello").textContent="Hello, "+me.name;
   $("sRole").textContent=ROLE[me.role]||me.role;
   const staff=(me.role==="admin"||me.role==="coach");
-  const money=(me.role==="admin"||me.role==="qm");
   $("annForm").classList.toggle("hide",!staff);
   $("wkAdd").classList.toggle("hide",!staff);
-  $("fAdd").classList.toggle("hide",!money);
   $("addCard").classList.toggle("hide",me.role!=="admin");
   $("profCard").classList.toggle("hide",!staff);
+  unsubs.push(initFund(db,me,{$,esc,rs,niceDate,nice}));
   unsubs.push(onSnapshot(collection(db,"users"),snap=>{
     $("sMembers").textContent=snap.size;
     const arr=[];snap.forEach(d=>arr.push(d.data()));
@@ -104,26 +104,6 @@ onAuthStateChanged(auth,async user=>{
     $("nextW").innerHTML=list.length?wkHtml(list[0],false,list[0].date===todayStr()).replace("class='ann","class='"):"<span class='muted'>No upcoming workouts.</span>";
     $("wkList").innerHTML=list.map(w=>wkHtml(w,staff,w.date===todayStr())).join("")||"<div class='muted'>No workouts scheduled yet.</div>";
   },e=>{$("nextW").textContent=nice(e)}));
-  unsubs.push(onSnapshot(query(collection(db,"fund"),orderBy("date","desc")),snap=>{
-    let inc=0,exp=0,mi=0,me2=0;const mon=todayStr().slice(0,7);
-    const list=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
-    list.forEach(f=>{
-      const a=Number(f.amount)||0;
-      if(f.type==="income"){inc+=a;if((f.date||"").startsWith(mon))mi+=a}
-      else{exp+=a;if((f.date||"").startsWith(mon))me2+=a}
-    });
-    $("fBal").textContent=rs(inc-exp);
-    $("fInc").textContent=rs(inc);
-    $("fExp").textContent=rs(exp);
-    $("fMonth").textContent="This month: income "+rs(mi)+", expenses "+rs(me2);
-    $("fList").innerHTML=list.slice(0,50).map(f=>{
-      const isI=f.type==="income";
-      return "<div class='ann'><div class='row'><b>"+esc(niceDate(f.date))+"</b><span class='"+(isI?"inc":"exp")+"'>"+(isI?"+":"−")+rs(Number(f.amount)||0)+"</span></div>"
-       +"<div><span class='tag'>"+esc(f.category)+"</span> "+esc(f.note)+"</div>"
-       +"<div class='muted'>Added by "+esc(f.by)+"</div>"
-       +(money?"<button class='small' data-fdel='"+esc(f.id)+"'>Delete</button>":"")+"</div>";
-    }).join("")||"<div class='muted'>No entries yet.</div>";
-  },e=>{$("fMonth").textContent=nice(e)}));
   unsubs.push(onSnapshot(query(collection(db,"announcements"),orderBy("ts","desc"),limit(20)),{includeMetadataChanges:true},snap=>{
     $("anns").innerHTML=snap.docs.map(d=>{const a=d.data();return "<div class='ann'>"+esc(a.text)+"<div class='muted'>"+esc(a.by)+"</div></div>"}).join("")||"<div class='muted'>No announcements yet.</div>";
     $("sync").textContent=snap.metadata.hasPendingWrites?"Saved on this phone. Waiting to sync to the cloud…":snap.metadata.fromCache?"Showing saved copy from this phone.":"Synced with the cloud.";
@@ -140,21 +120,6 @@ onAuthStateChanged(auth,async user=>{
     }));
   }
 });
-
-$("fBtn").onclick=()=>{
-  const amt=Math.round(parseFloat($("fAmt").value)*100)/100;
-  const f={type:$("fType").value,amount:amt,category:$("fCat").value,date:$("fDate").value,note:$("fNote").value.trim(),by:me.name,ts:serverTimestamp()};
-  const m=$("fMsg");
-  if(!(amt>0)||!f.date){m.textContent="Enter an amount above 0 and a date.";return}
-  m.textContent="Entry added.";
-  addDoc(collection(db,"fund"),f).catch(e=>{m.textContent=nice(e)});
-  $("fAmt").value="";$("fNote").value="";
-};
-$("fList").onclick=e=>{
-  const id=e.target.getAttribute&&e.target.getAttribute("data-fdel");
-  if(!id)return;
-  if(confirm("Delete this entry?"))deleteDoc(doc(db,"fund",id)).catch(err=>{$("fMsg").textContent=nice(err)});
-};
 
 $("wBtn").onclick=()=>{
   const w={date:$("wDate").value,time:$("wTime").value,type:$("wType").value,title:$("wTitle").value.trim(),distance:$("wDist").value,notes:$("wNotes").value.trim(),by:me.name,ts:serverTimestamp()};
