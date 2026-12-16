@@ -50,27 +50,40 @@
 
   <div class="wrap page hide" id="p-fund">
     <div class="card">
-      <h2>Team fund balance</h2>
+      <h2>Available fund balance</h2>
       <div class="big" id="fBal">₹0</div>
-      <div class="grid" style="margin-top:8px">
-        <div><div class="muted">Income (all time)</div><div class="inc" id="fInc">₹0</div></div>
-        <div><div class="muted">Expenses (all time)</div><div class="exp" id="fExp">₹0</div></div>
+      <div class="grid" style="margin-top:10px">
+        <div><div class="muted">Opening fund</div><b id="fOpen">₹0</b></div>
+        <div><div class="muted">Recorded transactions</div><b id="fCount">0</b></div>
+        <div><div class="muted">Member disbursements</div><b class="exp" id="fDisb">₹0</b></div>
+        <div><div class="muted">Operating expenses</div><b class="exp" id="fExp">₹0</b></div>
       </div>
-      <div class="muted" style="margin-top:8px" id="fMonth"></div>
     </div>
+    <div class="row" id="fTabs">
+      <button data-k="disbursement" class="primary" style="flex:1;margin:0 3px 8px 0">Disbursements</button>
+      <button data-k="expense" style="flex:1;margin:0 3px 8px">Expenses</button>
+      <button data-k="inflow" style="flex:1;margin:0 0 8px 3px">Inflows</button>
+    </div>
+    <div class="card"><h2 id="fListTitle">Member disbursements</h2><div id="fList"></div></div>
     <div class="card hide" id="fAdd">
       <h2>Add entry (Admin and QM)</h2>
-      <label>Type</label>
-      <select id="fType"><option value="income">Income</option><option value="expense">Expense</option></select>
-      <label>Amount in ₹ *</label><input id="fAmt" type="number" inputmode="decimal" min="0" step="0.01">
-      <label>Category</label>
-      <select id="fCat"><option>Contribution</option><option>Donation</option><option>Diet</option><option>Equipment</option><option>Travel</option><option>Event fee</option><option>Other</option></select>
+      <label>Entry type</label>
+      <select id="fKind"><option value="disbursement">Member disbursement</option><option value="expense">Operating expense</option><option value="inflow">Fund inflow (record only)</option><option value="opening">Opening fund</option></select>
       <label>Date *</label><input id="fDate" type="date">
-      <label>Note (optional)</label><input id="fNote" placeholder="Example: November monthly contribution">
+      <label id="fNameL">Receiver name *</label><input id="fName">
+      <label>Amount (₹) *</label><input id="fAmt" type="number" inputmode="decimal" min="0" step="0.01">
+      <label>Reason / details</label><input id="fText">
+      <label>Authorised / paid by</label><input id="fBy">
       <div id="fMsg" class="err"></div>
       <button class="primary" id="fBtn">Add entry</button>
     </div>
-    <div class="card"><h2>Recent entries</h2><div id="fList"></div></div>
+    <div class="card hide" id="fImp">
+      <h2>Import entries (Admin, one time)</h2>
+      <div class="muted">Paste lines in this format: type|date|name|amount|details|by</div>
+      <textarea id="fImpText" style="width:100%;height:140px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-top:8px"></textarea>
+      <div id="fImpMsg" class="err"></div>
+      <button class="primary" id="fImpBtn">Import</button>
+    </div>
   </div>
 
   <div class="wrap page hide" id="p-train">
@@ -135,6 +148,6 @@
   </div>
   <div id="toast" class="hide"></div>
 </div>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
-      </html>
+        </html>
